@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <title>Onlayn Imtihon Tizimi</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>Onlayn Imtihon Tizimi</h1>
+
+        <div id="start-screen">
+            <input type="text" id="student-name" placeholder="Ism va familiyangizni kiriting" required>
+            <button onclick="startExam()">Imtihonni boshlash</button>
+        </div>
+
+        <div id="exam-screen" class="hidden">
+            <div class="timer">Qolgan vaqt: <span id="time-left">05:00</span></div>
+            <div id="questions-container"></div>
+            <button onclick="submitExam()" class="submit-btn">Imtihonni yakunlash</button>
+        </div>
+
+        <div id="result-screen" class="hidden">
+            <h2>Imtihon yakunlandi!</h2>
+            <p id="result-text"></p>
+            <button onclick="location.reload()">Qayta topshirish</button>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
