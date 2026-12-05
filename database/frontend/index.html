@@ -1,32 +1,258 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="uz">
 <head>
     <meta charset="UTF-8">
-    <title>Onlayn Imtihon Tizimi</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ExamSystem Next-Gen — AI Proctoring & LMS</title>
     <link rel="stylesheet" href="style.css">
 </head>
-<body>
-    <div class="container">
-        <h1>Onlayn Imtihon Tizimi</h1>
-
-        <div id="start-screen">
-            <input type="text" id="student-name" placeholder="Ism va familiyangizni kiriting" required>
-            <button onclick="startExam()">Imtihonni boshlash</button>
-        </div>
-
-        <div id="exam-screen" class="hidden">
-            <div class="timer">Qolgan vaqt: <span id="time-left">05:00</span></div>
-            <div id="questions-container"></div>
-            <button onclick="submitExam()" class="submit-btn">Imtihonni yakunlash</button>
-        </div>
-
-        <div id="result-screen" class="hidden">
-            <h2>Imtihon yakunlandi!</h2>
-            <p id="result-text"></p>
-            <button onclick="location.reload()">Qayta topshirish</button>
-        </div>
+<body class="theme-cyber">
+    <div id="webcam-box" class="webcam-float hidden">
+        <video id="webcam-video" autoplay muted playsinline></video>
+        <div class="cam-badge">🔴 AI Proctoring: Kuzatuvda</div>
     </div>
 
+    <div class="container">
+        <header class="topbar">
+            <div class="logo">🚀 <span>ExamSystem</span> Next-Gen</div>
+            <div class="nav-actions">
+                <button class="btn-ghost" onclick="cycleTheme()">🎨 Mavzu</button>
+                <button class="btn-ghost" onclick="openProfileModal()">👤 Profil</button>
+                <button class="btn-ghost" onclick="openVerifyModal()">🔍 Sertifikat</button>
+                <button class="btn-ghost" id="sound-btn" onclick="toggleSound()">🔊 Ovoz</button>
+                <a href="/api/export" class="btn-ghost">📊 Excel</a>
+                <button class="btn-ghost" onclick="openAdminModal()">⚙️ Admin</button>
+            </div>
+        </header>
+
+        <!-- BOSH SAHIFA -->
+        <main id="home-view" class="card glass">
+            <h1>Intellektual Imtihon Platformasi</h1>
+            <p class="subtitle">AI Web-Kamera Proctoring, 50/50 yordamchilar, PIN-himoya va 3 xil imtihon rejimi.</p>
+
+            <div class="form-grid">
+                <input type="text" id="student-name" placeholder="Ism va familiyangiz...">
+                <input type="text" id="group-name" placeholder="Guruhingiz (masalan: 250-09)">
+            </div>
+
+            <div id="pin-input-box" class="hidden" style="margin-bottom:14px;">
+                <input type="password" id="exam-pin-input" maxlength="6" placeholder="🔐 O'qituvchi bergan imtihon PIN-kodini kiriting...">
+            </div>
+
+            <label class="section-label">1. Imtihon rejimini tanlang:</label>
+            <div class="mode-grid">
+                <div class="mode-card active" data-mode="Standart" onclick="selectMode(this)">
+                    <strong>⏱️ Standart imtihon</strong>
+                    <span>10 daqiqa • To'liq nazorat</span>
+                </div>
+                <div class="mode-card" data-mode="Blitz" onclick="selectMode(this)">
+                    <strong>⚡ Blitz (Sudden Death)</strong>
+                    <span>Har savolga 15s • 1 xatoda tugaydi!</span>
+                </div>
+                <div class="mode-card" data-mode="Mashq" onclick="selectMode(this)">
+                    <strong>🎯 Mashq (Practice)</strong>
+                    <span>Vaqtsiz • Darhol javobni ko'rsatadi</span>
+                </div>
+            </div>
+
+            <label class="section-label">2. Imtihon fanini tanlang:</label>
+            <div class="category-grid">
+                <div class="cat-card active" data-cat="ALL" onclick="selectCategory(this)">
+                    <strong>🌐 Barcha fanlar</strong>
+                    <span>Aralash savollar to'plami</span>
+                </div>
+                <div class="cat-card" data-cat="Dasturlash" onclick="selectCategory(this)">
+                    <strong>💻 Dasturlash</strong>
+                    <span>JS, Node.js, Algoritmlar</span>
+                </div>
+                <div class="cat-card" data-cat="Ma'lumotlar bazasi" onclick="selectCategory(this)">
+                    <strong>🗄️ Ma'lumotlar bazasi</strong>
+                    <span>SQL, SQLite, Jadvallar</span>
+                </div>
+                <div class="cat-card" data-cat="Web texnologiyalar" onclick="selectCategory(this)">
+                    <strong>🌍 Web texnologiyalar</strong>
+                    <span>HTML, CSS, HTTP, API</span>
+                </div>
+            </div>
+
+            <label class="proctor-check">
+                <input type="checkbox" id="enable-proctor" checked>
+                <span>📹 Web-kamera Proctoring nazoratini yoqish (Sertifikatda rasmiy tasdiqlanadi)</span>
+            </label>
+
+            <button class="btn-primary" onclick="startExam()">🚀 Imtihonni boshlash →</button>
+
+            <div class="leaderboard">
+                <div class="tab-bar" style="margin-top:0;">
+                    <button class="tab-btn active" id="lb-tab-students" onclick="switchLeaderboard('students')">🏆 Talabalar reytingi</button>
+                    <button class="tab-btn" id="lb-tab-groups" onclick="switchLeaderboard('groups')">⚔️ Guruhlararo reyting</button>
+                </div>
+                <div id="leaderboard-list">Yuklanmoqda...</div>
+                <div id="group-leaderboard-list" class="hidden">Yuklanmoqda...</div>
+            </div>
+        </main>
+
+        <!-- IMTIHON OYNASI -->
+        <section id="exam-view" class="card glass hidden">
+            <div class="exam-header">
+                <span id="exam-badge" class="badge">Standart</span>
+                <span id="cheat-counter" class="badge warn">⚠️ Ogohlantirish: 0/3</span>
+                <div id="timer" class="timer">10:00</div>
+            </div>
+
+            <div class="lifelines">
+                <button class="btn-life" id="life-5050" onclick="use5050()">💡 50/50 (2 xatoni o'chirish)</button>
+                <button class="btn-life" id="life-time" onclick="useExtraTime()">⏳ +30 soniya qo'shish</button>
+                <button class="btn-life" onclick="reportQuestion()">🚩 Savolga e'tiroz</button>
+                <button class="btn-life" style="border-color:#22c55e;color:#4ade80;" onclick="demoAutoSolve()">⚡ Demo yechish (Himoya)</button>
+            </div>
+
+            <div class="progress-wrap"><div id="progress-bar" class="progress-fill"></div></div>
+            <div id="question-nav" class="q-nav"></div>
+            <div id="practice-feedback" class="feedback-banner hidden"></div>
+
+            <div id="question-box" class="q-box"></div>
+
+            <div class="exam-footer">
+                <button class="btn-secondary" id="prev-btn" onclick="prevQuestion()">← Oldingi</button>
+                <button class="btn-secondary" id="next-btn" onclick="nextQuestion()">Keyingi →</button>
+                <button class="btn-success" onclick="submitExam()">✅ Yakunlash</button>
+            </div>
+        </section>
+
+        <!-- NATIJA VA SERTIFIKAT -->
+        <section id="result-view" class="card glass hidden">
+            <div class="score-circle" id="score-percent">0%</div>
+            <h2>Imtihon yakunlandi!</h2>
+            <p id="result-summary" class="subtitle"></p>
+
+            <!-- AI SMART TUTOR TAHLILI -->
+            <div id="smart-tutor-box" class="tutor-box"></div>
+
+            <!-- SERTIFIKAT -->
+            <div id="cert-box" class="certificate hidden">
+                <div class="cert-header">
+                    <div>
+                        <div class="cert-stamp">🎓 RASMIY SERTIFIKAT</div>
+                        <h3>Muvaffaqiyatli Tamomlaganlik Haqida</h3>
+                    </div>
+                    <img id="cert-qr" class="qr-img" alt="QR Code">
+                </div>
+                <p>Ushbu sertifikat egasi:</p>
+                <h2 id="cert-name" class="cert-student">Talaba</h2>
+                <p id="cert-details">Fan va natija</p>
+                <div class="cert-meta">
+                    <span id="cert-id-badge">ID: CERT-2026-0000</span>
+                    <span id="cert-proctor-badge">📹 Kamera tasdiqlangan</span>
+                </div>
+                <button class="btn-primary" style="margin-top:12px;" onclick="window.print()">🖨️ PDF / Chop etish</button>
+            </div>
+
+            <div id="review-list" class="review-box"></div>
+            <button class="btn-primary" onclick="location.reload()">🔄 Bosh sahifaga</button>
+        </section>
+
+        <!-- TALABA SHAXSIY KABINETI (PROFIL VA XP) -->
+        <div id="profile-modal" class="modal hidden">
+            <div class="modal-content card glass">
+                <div class="modal-head">
+                    <h3>👤 Talaba Shaxsiy Kabineti va XP</h3>
+                    <button class="btn-ghost" onclick="closeModal('profile-modal')">✖</button>
+                </div>
+                <div class="form-grid" style="grid-template-columns: 2fr 1fr;">
+                    <input type="text" id="profile-search-name" placeholder="Ismingizni kiriting (masalan: saras)...">
+                    <button class="btn-primary" onclick="loadStudentProfile()">Ko'rish</button>
+                </div>
+                <div id="profile-result"></div>
+            </div>
+        </div>
+
+        <!-- SERTIFIKAT TEKSHIRISH -->
+        <div id="verify-modal" class="modal hidden">
+            <div class="modal-content card glass">
+                <div class="modal-head">
+                    <h3>🔍 Sertifikat haqiqiyligini tekshirish</h3>
+                    <button class="btn-ghost" onclick="closeModal('verify-modal')">✖</button>
+                </div>
+                <p class="subtitle">Sertifikatdagi ID kodni kiriting (masalan: CERT-2026-4812)</p>
+                <div class="form-grid" style="grid-template-columns: 2fr 1fr;">
+                    <input type="text" id="verify-code" placeholder="CERT-2026-XXXX">
+                    <button class="btn-primary" onclick="verifyCert()">Tekshirish</button>
+                </div>
+                <div id="verify-result"></div>
+            </div>
+        </div>
+
+        <!-- ADMIN PANEL -->
+        <div id="admin-modal" class="modal hidden">
+            <div class="modal-content card glass">
+                <div class="modal-head">
+                    <h3>⚙️ Admin Boshqaruv Markazi</h3>
+                    <button class="btn-ghost" onclick="closeModal('admin-modal')">✖</button>
+                </div>
+
+                <div id="admin-login">
+                    <input type="password" id="admin-pass" placeholder="Admin paroli (admin123)">
+                    <button class="btn-primary" style="margin-top:10px;" onclick="loginAdmin()">Kirish</button>
+                </div>
+
+                <div id="admin-panel" class="hidden">
+                    <div id="analytics-box" class="analytics-grid"></div>
+
+                    <div class="tab-bar">
+                        <button class="tab-btn active" onclick="switchTab('tab-add', this)">➕ Savol / PIN</button>
+                        <button class="tab-btn" onclick="switchTab('tab-bulk', this)">📥 Bulk Import</button>
+                        <button class="tab-btn" onclick="switchTab('tab-reports', this)">🚩 E'tirozlar</button>
+                        <button class="tab-btn" onclick="switchTab('tab-list', this)">📋 Barcha savollar</button>
+                    </div>
+
+                    <div id="tab-add" class="tab-pane">
+                        <div class="pin-admin-box">
+                            <strong>🔐 Imtihon kirish PIN-kodi (ixtiyoriy):</strong>
+                            <div class="form-grid" style="grid-template-columns: 2fr 1fr; margin-top:8px; margin-bottom:0;">
+                                <input type="text" id="admin-pin-val" maxlength="6" placeholder="Masalan: 2026 (bo'sh qolsa ochiq)">
+                                <button class="btn-secondary" onclick="saveExamPin()">PIN saqlash</button>
+                            </div>
+                        </div>
+
+                        <select id="new-cat">
+                            <option value="Dasturlash">Dasturlash</option>
+                            <option value="Ma'lumotlar bazasi">Ma'lumotlar bazasi</option>
+                            <option value="Web texnologiyalar">Web texnologiyalar</option>
+                        </select>
+                        <input type="text" id="new-q" placeholder="Savol matni (kod uchun [code]...[/code] yozing)...">
+                        <div class="form-grid">
+                            <input type="text" id="opt-a" placeholder="Variant A">
+                            <input type="text" id="opt-b" placeholder="Variant B">
+                            <input type="text" id="opt-c" placeholder="Variant C">
+                            <input type="text" id="opt-d" placeholder="Variant D">
+                        </div>
+                        <select id="new-correct">
+                            <option value="A">To'g'ri javob: A</option>
+                            <option value="B">To'g'ri javob: B</option>
+                            <option value="C">To'g'ri javob: C</option>
+                            <option value="D">To'g'ri javob: D</option>
+                        </select>
+                        <button class="btn-success" style="width:100%;margin-top:10px;" onclick="addQuestion()">Saqlash</button>
+                    </div>
+
+                    <div id="tab-bulk" class="tab-pane hidden">
+                        <p class="subtitle">Har bir qator formati: <code>Fan | Savol | A | B | C | D | To'g'riHarf</code></p>
+                        <textarea id="bulk-text" rows="5" placeholder="Dasturlash | JS da o'zgarmas kalit so'z? | var | let | const | static | C"></textarea>
+                        <button class="btn-primary" style="margin-top:8px;" onclick="importBulk()">Barchasini yuklash</button>
+                    </div>
+
+                    <div id="tab-reports" class="tab-pane hidden">
+                        <div id="reports-list">Yuklanmoqda...</div>
+                    </div>
+
+                    <div id="tab-list" class="tab-pane hidden">
+                        <div id="admin-q-list" class="q-admin-list"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
     <script src="app.js"></script>
 </body>
 </html>
